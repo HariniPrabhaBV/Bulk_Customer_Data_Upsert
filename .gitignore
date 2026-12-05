@@ -1,0 +1,16 @@
+@'
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+data/
+backups/
+output/
+*.log
+'@ | Set-Content .gitignore
+.agents/
+logs/
