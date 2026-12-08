@@ -33,6 +33,27 @@ if "processing_history" not in st.session_state:
 
 
 # ==========================================================
+# HELPER FUNCTION - NORMALIZE CSV HEADERS
+# ==========================================================
+
+def normalize_csv_columns(dataframe):
+    """
+    Normalize CSV column names to support headers such as:
+    Customer ID, customer-id, customer_id and BOM headers.
+    """
+
+    dataframe.columns = (
+        dataframe.columns.astype(str)
+        .str.strip()
+        .str.lstrip("\ufeff")
+        .str.lower()
+        .str.replace(r"[\s\-]+", "_", regex=True)
+    )
+
+    return dataframe
+
+
+# ==========================================================
 # CUSTOM CSS
 # ==========================================================
 
@@ -344,14 +365,11 @@ if page == "Dashboard":
     )
 
     if result:
-
         status_message = (
             "Application is ready | "
             "Latest CSV processing completed successfully"
         )
-
     else:
-
         status_message = (
             "Application is ready | "
             "Waiting for first CSV processing"
@@ -570,17 +588,74 @@ elif page == "Upload Customers":
     )
 
     if uploaded_file is not None:
-        st.write("Uploaded filename:", uploaded_file.name)
-        st.write("Uploaded customer ID:", pd.read_csv(uploaded_file, nrows=1)["customer_id"].iloc[0])
-        uploaded_file.seek(0)
-        st.success("File selected successfully!")
 
         st.write("Uploaded filename:", uploaded_file.name)
+
+        # READ CUSTOMER ID SAFELY
+
+        try:
+
+            uploaded_file.seek(0)
+
+            uploaded_sample = pd.read_csv(
+                uploaded_file,
+                nrows=1,
+                encoding="utf-8-sig"
+            )
+
+            uploaded_sample = normalize_csv_columns(
+                uploaded_sample
+            )
+
+            if not uploaded_sample.empty:
+
+                if "customer_id" in uploaded_sample.columns:
+
+                    st.write(
+                        "Uploaded customer ID:",
+                        uploaded_sample["customer_id"].iloc[0]
+                    )
+
+                else:
+
+                    st.info(
+                        "Customer ID column was not found in "
+                        "the preview. Please check the CSV headers."
+                    )
+
+            else:
+
+                st.warning(
+                    "The uploaded CSV file is empty."
+                )
+
+        except pd.errors.EmptyDataError:
+
+            st.error(
+                "The uploaded CSV file is empty or has no header row."
+            )
+
+        except Exception as error:
+
+            st.error(
+                f"Unable to read CSV: {error}"
+            )
+
+        finally:
+
+            uploaded_file.seek(0)
+
+        st.success("File selected successfully!")
+
         st.write("Uploaded file size:", f"{uploaded_file.size / 1024:.2f} KB")
+
         col1, col2 = st.columns(2)
 
         with col1:
-            st.metric("File Name", uploaded_file.name)
+            st.metric(
+                "File Name",
+                uploaded_file.name
+            )
 
         with col2:
             st.metric(
@@ -597,9 +672,10 @@ elif page == "Upload Customers":
             uploaded_file.seek(0)
 
             preview = pd.read_csv(
-    uploaded_file,
-    nrows=10
-)
+                uploaded_file,
+                nrows=10,
+                encoding="utf-8-sig"
+            )
 
             st.dataframe(
                 preview,
@@ -607,9 +683,21 @@ elif page == "Upload Customers":
                 hide_index=True
             )
 
+        except pd.errors.EmptyDataError:
+
+            st.error(
+                "Unable to preview the CSV because it is empty."
+            )
+
         except Exception as error:
 
-            st.error(f"Unable to preview CSV: {error}")
+            st.error(
+                f"Unable to preview CSV: {error}"
+            )
+
+        finally:
+
+            uploaded_file.seek(0)
 
         st.divider()
 
